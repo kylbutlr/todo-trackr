@@ -78,10 +78,10 @@ final class WorkspaceWindowController {
     }
 
     private func configureWorkspaceWindow(_ window: NSWindow) {
-        window.styleMask.remove(.borderless)
-        window.styleMask.insert([.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
+        window.styleMask.remove([.borderless, .fullSizeContentView])
+        window.styleMask.insert([.titled, .closable, .miniaturizable, .resizable])
         window.titleVisibility = .visible
-        window.titlebarAppearsTransparent = true
+        window.titlebarAppearsTransparent = false
         window.standardWindowButton(.closeButton)?.isHidden = false
         window.standardWindowButton(.miniaturizeButton)?.isHidden = false
         window.standardWindowButton(.zoomButton)?.isHidden = false
