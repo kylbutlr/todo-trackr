@@ -87,6 +87,24 @@ struct WorkspaceWindowControllerTests {
         #expect(window.standardWindowButton(.miniaturizeButton)?.isHidden == false)
     }
 
+    @Test("Keeps the workspace content below the native title bar")
+    func reservesSpaceForTitleBar() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 620),
+            styleMask: [.titled, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+
+        let controller = WorkspaceWindowController(activateApplication: {})
+        controller.register(window)
+
+        let contentView = try #require(window.contentView)
+        #expect(contentView.convert(contentView.bounds, to: nil) == window.contentLayoutRect)
+    }
+
     @Test("Restores a minimized workspace before bringing it forward")
     func restoresMinimizedWorkspace() {
         let window = NSWindow()
