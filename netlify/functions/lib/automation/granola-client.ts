@@ -49,6 +49,13 @@ export async function listGranolaNotes(
   return granolaNoteListSchema.parse(await response.json());
 }
 
+export class GranolaNoteNotFoundError extends Error {
+  constructor(noteId: string) {
+    super(`Granola returned HTTP 404 while loading note ${noteId}.`);
+    this.name = "GranolaNoteNotFoundError";
+  }
+}
+
 export async function getGranolaNote(
   noteId: string,
   apiKey: string,
@@ -60,6 +67,7 @@ export async function getGranolaNote(
       authorization: `Bearer ${apiKey}`,
     },
   });
+  if (response.status === 404) throw new GranolaNoteNotFoundError(noteId);
   if (!response.ok) {
     throw new Error(`Granola returned HTTP ${response.status} while loading note ${noteId}.`);
   }

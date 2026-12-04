@@ -16,6 +16,8 @@ Assignments to other people, unassigned team actions, and Kyle mentions outside 
 
 The Granola Connection also runs a scheduled repair every six hours. It shares its cron window with Shortcut repair so Neon can return to Idle between unattended jobs. Each successful scan becomes the next scan's checkpoint, with a five-minute overlap to cover delayed scheduling. The first scheduled scan and the manual repair action use a seven-day recovery window. Both paths refresh the review queue without creating Tasks automatically. Set `TODO_TRACKER_GRANOLA_REPAIR_ENABLED=false` to disable only the scheduled repair while leaving signed webhooks active.
 
+When a deferred webhook's individual note returns HTTP 404, catch-up records the event as failed and archives its receipt in the private Netlify Blobs store `todo-work-inbox-quarantine-v1` before removing it from the active queue. It does not create a review item for a note it could not read. Later receipts and scheduled repair can continue. A new webhook can still process the note if it becomes available. Authentication failures, rate limits, and other errors are not quarantined.
+
 ## Direct webhook setup
 
 1. Add `GRANOLA_API_KEY` to the Netlify Production environment as a secret.
