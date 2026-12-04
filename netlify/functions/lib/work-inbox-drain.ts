@@ -2,10 +2,11 @@ import { granolaIngestSchema } from "./automation/granola-ingest.js";
 import { queueGranolaActionsForReview } from "./automation/granola-repository.js";
 import { ingestCodexSession, ingestCodexSessionSchema } from "./automation/codex-repository.js";
 import { database } from "./database.js";
-import { workInbox, type DeferredEvent } from "./work-inbox.js";
+import { quarantineWorkEvent, workInbox, type DeferredEvent } from "./work-inbox.js";
 import { automaticWorkAllowed } from "./work-switch.js";
 import { processVerifiedShortcutWebhook, shortcutWebhookEventSchema } from "./automation/shortcut-webhook.js";
 import { processVerifiedGranolaWebhook, granolaWebhookEventSchema } from "./automation/granola-webhook.js";
+import { GranolaNoteNotFoundError } from "./automation/granola-client.js";
 import { requireEnvironment } from "./config.js";
 
 export async function drainWorkInbox(): Promise<boolean> {
@@ -27,9 +28,20 @@ export async function drainWorkInbox(): Promise<boolean> {
       await ingestCodexSession(ingestCodexSessionSchema.parse(JSON.parse(entry.body)));
       await store.delete(key); continue;
     }
-    const done = entry.provider === "shortcut"
-      ? await processVerifiedShortcutWebhook(shortcutWebhookEventSchema.parse(JSON.parse(entry.body)), { defer: async () => false })
-      : await processVerifiedGranolaWebhook(granolaWebhookEventSchema.parse(JSON.parse(entry.body)), requireEnvironment("GRANOLA_API_KEY"), { defer: async () => false });
+    let done: boolean;
+    if (entry.provider === "shortcut") {
+      done = await processVerifiedShortcutWebhook(shortcutWebhookEventSchema.parse(JSON.parse(entry.body)), { defer: async () => false });
+    } else {
+      try {
+        done = await processVerifiedGranolaWebhook(granolaWebhookEventSchema.parse(JSON.parse(entry.body)), requireEnvironment("GRANOLA_API_KEY"), { defer: async () => false });
+      } catch (error) {
+        if (!(error instanceof GranolaNoteNotFoundError)) throw error;
+        // The processor already recorded the failure. Archive before deleting from the active queue.
+        await quarantineWorkEvent(key, entry, error.message);
+        await store.delete(key);
+        continue;
+      }
+    }
     // A conflicting/in-progress claim stays in the inbox, never silently discarded.
     if (done) await store.delete(key);
     else {

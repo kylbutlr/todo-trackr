@@ -5,6 +5,12 @@ import { workSwitchEnabled } from "./installation.js";
 
 export type DeferredEvent = { provider: "shortcut" | "granola" | "granola-actions" | "codex"; body: string; receivedAt: string };
 export function workInbox() { return getStore({ name: "todo-work-inbox-v1", consistency: "strong" }); }
+// Not scanned by catch-up. Keep the signed receipt available for investigation or replay.
+export async function quarantineWorkEvent(key: string, entry: DeferredEvent, reason: string): Promise<void> {
+  const store = getStore({ name: "todo-work-inbox-quarantine-v1", consistency: "strong" });
+  await store.setJSON(key, { entry, reason, quarantinedAt: new Date().toISOString() }, { onlyIfNew: true });
+}
+
 // Called only after signature and schema validation. No source credentials are stored.
 export async function deferWorkEvent(provider: DeferredEvent["provider"], id: string, body: string): Promise<boolean> {
   const configured = workSwitchEnabled();
